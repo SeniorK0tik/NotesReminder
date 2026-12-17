@@ -42,6 +42,15 @@
         </svg>
       </button>
 
+      <button class="rail-btn" data-nav="sync" id="rail-btn-sync" title="Синхронизация: GitHub и LAN (Ctrl+4)">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+          <path d="M3 3v5h5"/>
+          <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+          <path d="M16 16h5v5"/>
+        </svg>
+      </button>
+
       <div class="rail-divider"></div>
 
       <button class="rail-btn" id="btn-quick-search" title="Быстрый поиск (Ctrl+K)">
@@ -97,6 +106,14 @@
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <polyline points="23 4 23 10 17 10"/>
                   <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+                </svg>
+              </button>
+              <button class="icon-btn" id="btn-quick-sync" title="Синхронизировать сейчас (GitHub / LAN)">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M17 2l4 4-4 4"/>
+                  <path d="M3 11v-1a4 4 0 0 1 4-4h14"/>
+                  <path d="M7 22l-4-4 4-4"/>
+                  <path d="M21 13v1a4 4 0 0 1-4 4H3"/>
                 </svg>
               </button>
             </div>
@@ -264,6 +281,190 @@
 
           <div class="tasks-list-wrap" id="tasks-list-container"></div>
           <div class="kanban-board" id="tasks-kanban-container" style="display:none;"></div>
+        </div>
+      </section>
+
+      <!-- ==================== SYNC VIEW ==================== -->
+      <section class="view-panel" id="view-sync">
+        <div class="settings-layout">
+          <div class="settings-inner">
+            <div class="page-header" style="margin-bottom:0;">
+              <div class="page-title">Синхронизация</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="btn btn-secondary" id="btn-save-sync-settings">Сохранить настройки</button>
+                <button class="btn btn-primary" id="btn-sync-all">Синхронизировать всё</button>
+              </div>
+            </div>
+
+            <!-- Status Banner -->
+            <div class="sync-status-banner">
+              <div class="sync-status-item">
+                <span class="sync-status-label">Это устройство</span>
+                <strong id="sync-status-device">—</strong>
+              </div>
+              <div class="sync-status-item">
+                <span class="sync-status-label">Локальный адрес (LAN)</span>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <code id="sync-status-lan-addr" class="sync-code">—</code>
+                  <button class="btn btn-ghost btn-sm" id="btn-copy-lan-addr" title="Скопировать адрес">Копировать</button>
+                </div>
+              </div>
+              <div class="sync-status-item">
+                <span class="sync-status-label">LAN-сервер</span>
+                <span class="sync-badge" id="sync-status-lan-badge">Остановлен</span>
+              </div>
+              <div class="sync-status-item">
+                <span class="sync-status-label">Последняя синхронизация</span>
+                <span id="sync-status-last" style="font-size:12.5px;color:var(--text-secondary);">Ещё не выполнялась</span>
+              </div>
+            </div>
+
+            <!-- General & Auto-sync -->
+            <div class="settings-card">
+              <h3>Общие параметры и расписание</h3>
+              <p class="settings-desc">Синхронизируются Markdown-заметки (.md), задачи и события календаря. Секретные токены и путь к папке хранилища остаются только на этом устройстве. При одновременном редактировании одной заметки более свежая версия сохраняется основной, а вторая — как копия <code>.conflict-*.md</code>.</p>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="sync-device-name">Имя этого устройства</label>
+                  <input type="text" id="sync-device-name" placeholder="Мой ноутбук" />
+                </div>
+                <div class="form-group">
+                  <label for="sync-auto-interval">Интервал автосинхронизации (мин)</label>
+                  <input type="number" id="sync-auto-interval" min="1" max="1440" value="15" />
+                </div>
+              </div>
+
+              <div class="toggle-row">
+                <div>
+                  <div class="toggle-label-title">Автосинхронизация по интервалу</div>
+                  <div class="toggle-label-sub">Фоновая синхронизация с включённым GitHub и сохранёнными LAN-устройствами</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="sync-auto-enabled" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <!-- GitHub Sync -->
+            <div class="settings-card">
+              <div class="sync-card-head">
+                <h3>GitHub репозиторий</h3>
+                <span class="sync-sub-time" id="sync-github-last-time"></span>
+              </div>
+              <p class="settings-desc">Работает через GitHub API без установленного <code>git</code>. Создайте приватный репозиторий и Personal Access Token (Fine-grained PAT) с правом <b>Contents: Read and write</b>.</p>
+
+              <div class="toggle-row">
+                <div>
+                  <div class="toggle-label-title">Включить синхронизацию с GitHub</div>
+                  <div class="toggle-label-sub">Заметки сохраняются в папке <code>notes/</code>, задачи и календарь — в <code>.notesreminder/data.json</code></div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="sync-gh-enabled" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="sync-gh-repo">Репозиторий (owner/repo)</label>
+                  <input type="text" id="sync-gh-repo" placeholder="username/my-notes-private" />
+                </div>
+                <div class="form-group">
+                  <label for="sync-gh-branch">Ветка</label>
+                  <input type="text" id="sync-gh-branch" placeholder="main" value="main" />
+                </div>
+                <div class="form-group full">
+                  <label for="sync-gh-token">Personal Access Token (PAT)</label>
+                  <input type="password" id="sync-gh-token" placeholder="github_pat_... или ghp_..." />
+                </div>
+              </div>
+
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <button class="btn btn-primary btn-sm" id="btn-sync-github-now">Синхронизировать с GitHub</button>
+                <button class="btn btn-secondary btn-sm" id="btn-test-github">Проверить подключение</button>
+                <button class="btn btn-danger btn-sm" id="btn-clear-gh-token" style="display:none;">Удалить токен</button>
+              </div>
+            </div>
+
+            <!-- LAN P2P Sync -->
+            <div class="settings-card">
+              <div class="sync-card-head">
+                <h3>Локальные устройства (LAN P2P)</h3>
+                <span class="sync-sub-time" id="sync-lan-last-time"></span>
+              </div>
+              <p class="settings-desc">Прямой обмен данными между вашими устройствами в одной Wi-Fi / локальной сети (или через VPN вроде Tailscale) без облачных серверов. Задайте одинаковый <b>общий ключ / PIN</b> на обоих устройствах.</p>
+
+              <div class="toggle-row">
+                <div>
+                  <div class="toggle-label-title">Включить локальную синхронизацию (LAN-сервер)</div>
+                  <div class="toggle-label-sub">Открывает защищённый HMAC-подписью порт для приёма синхронизации и автопоиска</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="sync-lan-enabled" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="sync-lan-port">Порт LAN-сервера (1024–65535)</label>
+                  <input type="number" id="sync-lan-port" min="1024" max="65535" value="48731" />
+                </div>
+                <div class="form-group">
+                  <label for="sync-lan-secret">Общий ключ / PIN (мин. 6 символов)</label>
+                  <div style="display:flex;gap:6px;">
+                    <input type="password" id="sync-lan-secret" placeholder="Например: A7F2-9K3M-..." style="flex:1;" />
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-gen-lan-secret" title="Сгенерировать случайный ключ">Создать</button>
+                  </div>
+                </div>
+              </div>
+
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <button class="btn btn-secondary btn-sm" id="btn-discover-lan">Найти устройства в сети</button>
+                <button class="btn btn-danger btn-sm" id="btn-clear-lan-secret" style="display:none;">Удалить ключ</button>
+              </div>
+
+              <!-- Discovered Peers -->
+              <div id="sync-discovered-section" style="display:none;">
+                <div class="sync-subsection-title">Найденные устройства в локальной сети</div>
+                <div class="peer-list" id="sync-discovered-list"></div>
+              </div>
+
+              <!-- Manual Peer Add / Sync -->
+              <div class="sync-subsection-title">Подключение по IP:порт вручную</div>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="sync-manual-addr">Адрес (IP:порт)</label>
+                  <input type="text" id="sync-manual-addr" placeholder="192.168.1.42:48731" />
+                </div>
+                <div class="form-group">
+                  <label for="sync-manual-name">Название устройства (необязательно)</label>
+                  <input type="text" id="sync-manual-name" placeholder="Рабочий ПК" />
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="btn btn-secondary btn-sm" id="btn-ping-manual-peer">Проверить</button>
+                <button class="btn btn-secondary btn-sm" id="btn-add-manual-peer">+ Сохранить устройство</button>
+                <button class="btn btn-primary btn-sm" id="btn-sync-manual-peer">Синхронизировать</button>
+              </div>
+
+              <!-- Saved Peers -->
+              <div class="sync-subsection-title">Сохранённые устройства</div>
+              <div class="peer-list" id="sync-saved-peers-list">
+                <div class="peer-empty">Нет сохранённых локальных устройств</div>
+              </div>
+            </div>
+
+            <!-- Recent Sync Log -->
+            <div class="settings-card">
+              <h3>Журнал синхронизации (текущая сессия)</h3>
+              <div class="sync-log-list" id="sync-log-list">
+                <div class="peer-empty">Синхронизация ещё не запускалась в этой сессии</div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 

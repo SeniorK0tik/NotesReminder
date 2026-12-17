@@ -194,6 +194,36 @@ export class NotesController {
     }
   }
 
+  async flushPendingSave() {
+    if (this.dirty && this.currentNote) {
+      await this.saveCurrentNote(true);
+    }
+  }
+
+  async reloadAfterSync() {
+    await this.refreshVault();
+    if (this.currentNote && !this.dirty) {
+      try {
+        const note = await api.readNote(this.currentNote.path);
+        this.currentNote = note;
+        document.getElementById("current-note-title").textContent = note.path;
+        document.getElementById("note-editor").value = note.content;
+        this.updateSaveBadge("saved");
+        this.renderPreview();
+        this.renderBacklinks();
+      } catch {
+        // Note was deleted during sync
+        this.currentNote = null;
+        this.dirty = false;
+        document.getElementById("current-note-title").textContent = "Выберите заметку";
+        document.getElementById("note-editor").value = "";
+        this.updateSaveBadge("");
+        this.updatePaneVisibility();
+        this.renderBacklinks();
+      }
+    }
+  }
+
   setEditorMode(mode) {
     this.editorMode = ["edit", "split", "preview"].includes(mode) ? mode : "split";
     document.querySelectorAll("#editor-mode-switch button").forEach((btn) => {

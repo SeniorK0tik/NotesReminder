@@ -2,6 +2,7 @@ mod commands;
 mod db;
 mod models;
 mod scheduler;
+mod sync;
 mod telegram;
 mod vault;
 
@@ -9,6 +10,7 @@ use commands::AppState;
 use db::Db;
 use std::path::PathBuf;
 use std::sync::Arc;
+use sync::SyncManager;
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -39,9 +41,18 @@ pub fn run() {
             // Start background reminder scheduler (PC + Telegram)
             scheduler::start_scheduler(app.handle().clone(), Arc::clone(&db));
 
+            // Start sync manager (LAN server + background auto-sync)
+            let sync_manager = Arc::new(SyncManager::new());
+            sync::start_auto_sync_loop(
+                app.handle().clone(),
+                Arc::clone(&db),
+                Arc::clone(&sync_manager),
+            );
+
             // Register state
             app.manage(AppState {
                 db: Arc::clone(&db),
+                sync: sync_manager,
             });
 
             // Setup System Tray
@@ -150,6 +161,16 @@ pub fn run() {
             commands::send_note_to_telegram,
             commands::send_task_to_telegram,
             commands::send_event_to_telegram,
+            commands::get_sync_settings,
+            commands::save_sync_settings,
+            commands::get_sync_status,
+            commands::generate_lan_secret,
+            commands::test_github_sync,
+            commands::sync_github_now,
+            commands::discover_lan_peers,
+            commands::ping_lan_peer,
+            commands::sync_lan_peer_now,
+            commands::sync_all_now,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

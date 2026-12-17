@@ -1,16 +1,20 @@
 use crate::db::Db;
 use crate::models::{
-    AppSettings, CalendarEvent, CalendarEventInput, NoteContent, SearchResult, TagCount, Task,
-    TaskInput, VaultNode,
+    AppSettings, CalendarEvent, CalendarEventInput, DiscoveredPeer, NoteContent, SearchResult,
+    SyncReport, SyncSettings, SyncStatusInfo, TagCount, Task, TaskInput, VaultNode,
 };
-use crate::{telegram, vault};
+use crate::sync::lan::LanPingResponse;
+use crate::sync::SyncManager;
+use crate::{sync, telegram, vault};
+use chrono::Utc;
 use std::path::PathBuf;
 use std::sync::Arc;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_notification::NotificationExt;
 
 pub struct AppState {
     pub db: Arc<Db>,
+    pub sync: Arc<SyncManager>,
 }
 
 fn current_vault_path(db: &Db) -> Result<PathBuf, String> {
@@ -63,7 +67,9 @@ pub fn save_note(
     content: String,
 ) -> Result<NoteContent, String> {
     let root = current_vault_path(&state.db)?;
-    vault::save_note(&root, &path, &content)
+    let note = vault::save_note(&root, &path, &content)?;
+    let _ = state.db.remove_tombstone("note", &note.path);
+    Ok(note)
 }
 
 #[tauri::command]
@@ -73,7 +79,9 @@ pub fn create_note(
     name: String,
 ) -> Result<NoteContent, String> {
     let root = current_vault_path(&state.db)?;
-    vault::create_note(&root, &folder, &name)
+    let note = vault::create_note(&root, &folder, &name)?;
+    let _ = state.db.remove_tombstone("note", &note.path);
+    Ok(note)
 }
 
 #[tauri::command]
@@ -89,19 +97,36 @@ pub fn rename_item(
     new_name: String,
 ) -> Result<String, String> {
     let root = current_vault_path(&state.db)?;
-    vault::rename_item(&root, &old_path, &new_name)
+    let affected_old = vault::list_notes_under_path(&root, &old_path).unwrap_or_default();
+    let new_rel = vault::rename_item(&root, &old_path, &new_name)?;
+    let deleted_at = Utc::now().timestamp();
+    for old_note in affected_old {
+        let _ = state.db.record_tombstone("note", &old_note, deleted_at);
+    }
+    for new_note in vault::list_notes_under_path(&root, &new_rel).unwrap_or_default() {
+        let _ = state.db.remove_tombstone("note", &new_note);
+    }
+    Ok(new_rel)
 }
 
 #[tauri::command]
 pub fn delete_item(state: State<'_, AppState>, path: String) -> Result<(), String> {
     let root = current_vault_path(&state.db)?;
-    vault::delete_item(&root, &path)
+    let affected = vault::list_notes_under_path(&root, &path).unwrap_or_default();
+    vault::delete_item(&root, &path)?;
+    let deleted_at = Utc::now().timestamp();
+    for note_path in affected {
+        let _ = state.db.record_tombstone("note", &note_path, deleted_at);
+    }
+    Ok(())
 }
 
 #[tauri::command]
 pub fn resolve_wiki_link(state: State<'_, AppState>, target: String) -> Result<NoteContent, String> {
     let root = current_vault_path(&state.db)?;
-    vault::resolve_wiki_link(&root, &target)
+    let note = vault::resolve_wiki_link(&root, &target)?;
+    let _ = state.db.remove_tombstone("note", &note.path);
+    Ok(note)
 }
 
 #[tauri::command]
@@ -249,4 +274,117 @@ pub async fn send_event_to_telegram(
     )
     .await?;
     Ok(format!("Событие «{}» отправлено в Telegram", ev.title))
+}
+
+// ==================== SYNC (GITHUB + LAN P2P) ====================
+
+#[tauri::command]
+pub fn get_sync_settings(state: State<'_, AppState>) -> Result<SyncSettings, String> {
+    state
+        .db
+        .get_sync_settings()
+        .map(SyncSettings::redacted_for_frontend)
+}
+
+#[tauri::command]
+pub async fn save_sync_settings(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    settings: SyncSettings,
+) -> Result<SyncSettings, String> {
+    let saved = state.db.save_sync_settings(&settings)?;
+    state
+        .sync
+        .reconfigure_lan(Arc::clone(&state.db), Some(app))
+        .await?;
+    Ok(saved.redacted_for_frontend())
+}
+
+#[tauri::command]
+pub fn get_sync_status(state: State<'_, AppState>) -> Result<SyncStatusInfo, String> {
+    state.sync.status_info(&state.db)
+}
+
+#[tauri::command]
+pub fn generate_lan_secret() -> String {
+    sync::generate_pairing_secret()
+}
+
+#[tauri::command]
+pub async fn test_github_sync(
+    state: State<'_, AppState>,
+    repo: String,
+    branch: String,
+    token: String,
+) -> Result<String, String> {
+    let saved = state.db.get_sync_settings()?;
+    let eff_repo = if repo.trim().is_empty() {
+        saved.github_repo
+    } else {
+        repo
+    };
+    let eff_branch = if branch.trim().is_empty() {
+        saved.github_branch
+    } else {
+        branch
+    };
+    let eff_token = if token.trim().is_empty() {
+        saved.github_token
+    } else {
+        token
+    };
+    sync::github::test_connection(&eff_repo, &eff_branch, &eff_token).await
+}
+
+#[tauri::command]
+pub async fn sync_github_now(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<SyncReport, String> {
+    let report = state.sync.sync_github(&state.db).await?;
+    let _ = app.emit("sync-completed", report.clone());
+    Ok(report)
+}
+
+#[tauri::command]
+pub async fn discover_lan_peers(state: State<'_, AppState>) -> Result<Vec<DiscoveredPeer>, String> {
+    let settings = state.db.get_sync_settings()?;
+    sync::lan::discover_lan_peers(&settings.device_id).await
+}
+
+#[tauri::command]
+pub async fn ping_lan_peer(
+    state: State<'_, AppState>,
+    address: String,
+    secret: String,
+) -> Result<LanPingResponse, String> {
+    let eff_secret = if secret.trim().is_empty() {
+        state.db.get_sync_settings()?.lan_secret
+    } else {
+        secret
+    };
+    sync::lan::ping_lan_peer(&address, &eff_secret).await
+}
+
+#[tauri::command]
+pub async fn sync_lan_peer_now(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    address: String,
+) -> Result<SyncReport, String> {
+    let report = state.sync.sync_lan_peer(&state.db, &address).await?;
+    let _ = app.emit("sync-completed", report.clone());
+    Ok(report)
+}
+
+#[tauri::command]
+pub async fn sync_all_now(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Vec<SyncReport>, String> {
+    let reports = state.sync.sync_all(&state.db, false).await?;
+    for rep in &reports {
+        let _ = app.emit("sync-completed", rep.clone());
+    }
+    Ok(reports)
 }

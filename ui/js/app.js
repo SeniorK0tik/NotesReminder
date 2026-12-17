@@ -2,6 +2,7 @@ import { listen } from "./api.js";
 import { CalendarController } from "./calendar.js";
 import { NotesController } from "./notes.js";
 import { SettingsController } from "./settings.js";
+import { SyncController } from "./sync.js";
 import { TasksController } from "./tasks.js";
 import { closeAllModals, closeModal, initPromptModal, showToast } from "./ui-utils.js";
 
@@ -24,6 +25,7 @@ async function bootstrap() {
   let calendarCtrl;
   let tasksCtrl;
   let settingsCtrl;
+  let syncCtrl;
 
   const openNoteFromAnywhere = async (relPath) => {
     switchView("notes");
@@ -47,6 +49,11 @@ async function bootstrap() {
     onVaultPathChanged: () => notesCtrl.refreshVault(),
   });
 
+  syncCtrl = new SyncController({
+    onOpenNote: openNoteFromAnywhere,
+    onBeforeSync: () => notesCtrl.flushPendingSave(),
+  });
+
   // Rail navigation
   document.querySelectorAll(".rail-btn[data-nav]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -54,7 +61,13 @@ async function bootstrap() {
       switchView(target);
       if (target === "calendar") calendarCtrl.refresh();
       if (target === "tasks") tasksCtrl.refresh();
+      if (target === "sync") syncCtrl.load();
     });
+  });
+
+  // Quick sync button in Notes sidebar
+  document.getElementById("btn-quick-sync")?.addEventListener("click", () => {
+    syncCtrl.syncAll();
   });
 
   // Quick Search button
@@ -114,6 +127,10 @@ async function bootstrap() {
         e.preventDefault();
         switchView("tasks");
         tasksCtrl.refresh();
+      } else if (key === "4") {
+        e.preventDefault();
+        switchView("sync");
+        syncCtrl.load();
       }
     }
   });
@@ -137,10 +154,30 @@ async function bootstrap() {
     }
   });
 
+  await listen("sync-completed", async (event) => {
+    const report = event.payload || {};
+    await syncCtrl.onSyncCompleted(report);
+    await notesCtrl.reloadAfterSync();
+    await Promise.all([calendarCtrl.refresh(), tasksCtrl.refresh()]);
+    if (report.targetLabel && report.targetLabel.startsWith("LAN ←")) {
+      showToast(report.targetLabel, report.message || "Данные обновлены", "info", 4500);
+    } else if (report.targetLabel === "Автосинхронизация") {
+      showToast("Автосинхронизация", report.message || "Данные обновлены", "info", 4000);
+    }
+    if (report.conflictFiles && report.conflictFiles.length > 0) {
+      showToast(
+        "Обнаружен конфликт заметок",
+        `Сохранены копии: ${report.conflictFiles.join(", ")}`,
+        "info",
+        7000
+      );
+    }
+  });
+
   // Initial data load
   const settings = await settingsCtrl.load();
   await notesCtrl.init(settings?.editorMode || "split");
-  await Promise.all([calendarCtrl.refresh(), tasksCtrl.refresh()]);
+  await Promise.all([calendarCtrl.refresh(), tasksCtrl.refresh(), syncCtrl.load()]);
 }
 
 document.addEventListener("DOMContentLoaded", bootstrap);

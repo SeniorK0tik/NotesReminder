@@ -49,4 +49,16 @@ export const api = {
   sendNoteToTelegram: (path) => invoke("send_note_to_telegram", { path }),
   sendTaskToTelegram: (id) => invoke("send_task_to_telegram", { id }),
   sendEventToTelegram: (id) => invoke("send_event_to_telegram", { id }),
+
+  // Synchronization (GitHub + LAN P2P)
+  getSyncSettings: () => invoke("get_sync_settings"),
+  saveSyncSettings: (settings) => invoke("save_sync_settings", { settings }),
+  getSyncStatus: () => invoke("get_sync_status"),
+  generateLanSecret: () => invoke("generate_lan_secret"),
+  testGithubSync: (repo, branch, token) => invoke("test_github_sync", { repo, branch, token }),
+  syncGithubNow: () => invoke("sync_github_now"),
+  discoverLanPeers: () => invoke("discover_lan_peers"),
+  pingLanPeer: (address, secret) => invoke("ping_lan_peer", { address, secret }),
+  syncLanPeerNow: (address) => invoke("sync_lan_peer_now", { address }),
+  syncAllNow: () => invoke("sync_all_now"),
 };

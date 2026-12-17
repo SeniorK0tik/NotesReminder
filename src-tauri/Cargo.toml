@@ -1,6 +1,6 @@
 [package]
 name = "notes-reminder"
-version = "0.1.1"
+version = "0.2.0"
 description = "Lightweight Obsidian-inspired Markdown notes, calendar reminders, and task manager"
 authors = ["NotesReminder"]
 edition = "2021"
@@ -19,13 +19,16 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 rusqlite = { version = "0.32", features = ["bundled"] }
 chrono = { version = "0.4", features = ["serde"] }
-tokio = { version = "1", features = ["time", "sync", "macros", "rt-multi-thread"] }
+tokio = { version = "1", features = ["time", "sync", "macros", "rt-multi-thread", "net", "io-util"] }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 uuid = { version = "1", features = ["v4"] }
 walkdir = "2"
 regex = "1"
 dirs = "6"
 thiserror = "2"
+base64 = "0.22"
+sha2 = "0.11"
+hex = "0.4"
 
 [profile.release]
 panic = "abort"

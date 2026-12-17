@@ -823,6 +823,58 @@ pub fn list_all_notes_flat(vault_root: &Path) -> Result<Vec<String>, String> {
     Ok(notes)
 }
 
+pub fn list_notes_under_path(vault_root: &Path, rel_path: &str) -> Result<Vec<String>, String> {
+    let full = safe_join(vault_root, rel_path)?;
+    let meta = fs::symlink_metadata(&full)
+        .map_err(|_| "Объект не найден".to_string())?;
+    if meta.file_type().is_symlink() {
+        return Err("Символические ссылки в хранилище запрещены".to_string());
+    }
+    if meta.is_file() {
+        if full
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.eq_ignore_ascii_case("md"))
+            .unwrap_or(false)
+        {
+            return Ok(vec![to_rel_string(vault_root, &full)]);
+        }
+        return Ok(Vec::new());
+    }
+
+    let mut notes = Vec::new();
+    for entry in WalkDir::new(&full)
+        .max_depth(MAX_TREE_DEPTH)
+        .follow_links(false)
+        .into_iter()
+        .filter_map(|e| e.ok())
+    {
+        if entry.path_is_symlink() {
+            continue;
+        }
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let rel = to_rel_string(vault_root, path);
+        if Path::new(&rel)
+            .components()
+            .any(|c| c.as_os_str().to_string_lossy().starts_with('.'))
+        {
+            continue;
+        }
+        if path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.eq_ignore_ascii_case("md"))
+            .unwrap_or(false)
+        {
+            notes.push(rel);
+        }
+    }
+    Ok(notes)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
