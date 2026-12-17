@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="obsidian">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NotesReminder</title>
+  <link rel="stylesheet" href="styles/themes.css" />
+  <link rel="stylesheet" href="styles/main.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Activity Rail -->
+    <aside class="activity-rail">
+      <div class="brand-badge" title="NotesReminder">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2L4.5 9.5L12 22L19.5 9.5L12 2ZM12 5.2L16.4 9.6L12 17.5L7.6 9.6L12 5.2Z" />
+        </svg>
+      </div>
+
+      <button class="rail-btn active" data-nav="notes" title="Заметки (Ctrl+1)">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <line x1="8" y1="13" x2="16" y2="13"/>
+          <line x1="8" y1="17" x2="13" y2="17"/>
+        </svg>
+      </button>
+
+      <button class="rail-btn" data-nav="calendar" title="Календарь и напоминания (Ctrl+2)">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+          <line x1="16" y1="2" x2="16" y2="6"/>
+          <line x1="8" y1="2" x2="8" y2="6"/>
+          <line x1="3" y1="10" x2="21" y2="10"/>
+        </svg>
+      </button>
+
+      <button class="rail-btn" data-nav="tasks" title="Task Manager (Ctrl+3)">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="18" height="18" rx="2"/>
+          <path d="M9 12l2 2 4-4"/>
+        </svg>
+      </button>
+
+      <div class="rail-divider"></div>
+
+      <button class="rail-btn" id="btn-quick-search" title="Быстрый поиск (Ctrl+K)">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"/>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+      </button>
+
+      <div class="rail-spacer"></div>
+
+      <button class="rail-btn" id="btn-theme-quick" title="Сменить тёмную тему">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/>
+          <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/>
+          <circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/>
+          <circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/>
+          <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>
+        </svg>
+      </button>
+
+      <button class="rail-btn" data-nav="settings" title="Настройки и Telegram">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+      </button>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="main-content">
+      <!-- ==================== NOTES VIEW ==================== -->
+      <section class="view-panel active" id="view-notes">
+        <aside class="notes-sidebar">
+          <div class="sidebar-header">
+            <span class="sidebar-title">Хранилище</span>
+            <div class="sidebar-actions">
+              <button class="icon-btn" id="btn-new-note" title="Новая заметка (Ctrl+N)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                  <line x1="12" y1="11" x2="12" y2="17"/>
+                  <line x1="9" y1="14" x2="15" y2="14"/>
+                </svg>
+              </button>
+              <button class="icon-btn" id="btn-new-folder" title="Новая папка">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+                  <line x1="12" y1="11" x2="12" y2="17"/>
+                  <line x1="9" y1="14" x2="15" y2="14"/>
+                </svg>
+              </button>
+              <button class="icon-btn" id="btn-refresh-vault" title="Обновить дерево файлов">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="23 4 23 10 17 10"/>
+                  <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="sidebar-search">
+            <input type="text" id="tree-filter-input" placeholder="Фильтр заметок..." />
+          </div>
+
+          <div class="tree-container" id="vault-tree"></div>
+
+          <div class="tags-section">
+            <div class="tags-header">
+              <span class="sidebar-title">Теги</span>
+              <button class="btn-ghost btn-sm" id="btn-clear-tag" style="display:none;">Сбросить</button>
+            </div>
+            <div class="tags-list" id="vault-tags"></div>
+          </div>
+        </aside>
+
+        <div class="notes-workspace">
+          <div class="editor-topbar" id="editor-topbar">
+            <div class="note-meta-left">
+              <span class="note-breadcrumb" id="current-note-title">Выберите заметку</span>
+              <span class="save-badge" id="save-status"></span>
+            </div>
+            <div class="editor-topbar-right">
+              <div class="segmented" id="editor-mode-switch">
+                <button data-mode="edit">Редактор</button>
+                <button data-mode="split" class="active">Сплит</button>
+                <button data-mode="preview">Превью</button>
+              </div>
+              <button class="btn btn-secondary btn-sm" id="btn-send-note-tg" title="Отправить текущую заметку в Telegram">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="22" y1="2" x2="11" y2="13"/>
+                  <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+                </svg>
+                Telegram
+              </button>
+            </div>
+          </div>
+
+          <div class="format-toolbar" id="format-toolbar">
+            <button class="fmt-btn" data-fmt="bold" title="Жирный"><b>B</b></button>
+            <button class="fmt-btn" data-fmt="italic" title="Курсив"><i>I</i></button>
+            <button class="fmt-btn" data-fmt="strike" title="Зачёркнутый"><s>S</s></button>
+            <span class="fmt-sep"></span>
+            <button class="fmt-btn" data-fmt="h1" title="Заголовок 1">H1</button>
+            <button class="fmt-btn" data-fmt="h2" title="Заголовок 2">H2</button>
+            <button class="fmt-btn" data-fmt="h3" title="Заголовок 3">H3</button>
+            <span class="fmt-sep"></span>
+            <button class="fmt-btn" data-fmt="bullet" title="Список">• Список</button>
+            <button class="fmt-btn" data-fmt="check" title="Чеклист">☑ Чеклист</button>
+            <button class="fmt-btn" data-fmt="quote" title="Цитата">❝ Цитата</button>
+            <button class="fmt-btn" data-fmt="code" title="Блок кода">&lt;/&gt; Код</button>
+            <span class="fmt-sep"></span>
+            <button class="fmt-btn" data-fmt="wikilink" title="Внутренняя ссылка">[[Ссылка]]</button>
+            <button class="fmt-btn" data-fmt="tag" title="Тег">#Тег</button>
+          </div>
+
+          <div class="editor-body" id="editor-body">
+            <div class="empty-state" id="notes-empty-state">
+              <p>Выберите заметку слева или создайте новую</p>
+              <button class="btn btn-primary" id="btn-empty-new-note">+ Создать заметку</button>
+            </div>
+
+            <div class="editor-pane hidden" id="editor-pane">
+              <textarea class="md-textarea" id="note-editor" spellcheck="false" placeholder="Пишите заметку в Markdown..."></textarea>
+            </div>
+
+            <div class="preview-pane hidden" id="preview-pane">
+              <article class="markdown-render" id="note-preview"></article>
+            </div>
+          </div>
+
+          <div class="backlinks-bar hidden" id="backlinks-bar">
+            <span class="backlinks-label">Обратные ссылки:</span>
+            <div id="backlinks-list" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== CALENDAR VIEW ==================== -->
+      <section class="view-panel" id="view-calendar">
+        <div class="calendar-layout">
+          <div class="calendar-main">
+            <div class="page-header">
+              <div class="page-title">Календарь и напоминания</div>
+              <div class="calendar-nav">
+                <button class="btn btn-secondary btn-sm" id="cal-prev">&larr;</button>
+                <span class="calendar-month-label" id="cal-month-label"></span>
+                <button class="btn btn-secondary btn-sm" id="cal-next">&rarr;</button>
+                <button class="btn btn-secondary btn-sm" id="cal-today">Сегодня</button>
+                <button class="btn btn-primary btn-sm" id="btn-new-event">+ Событие</button>
+              </div>
+            </div>
+
+            <div class="calendar-weekdays">
+              <div class="calendar-weekday">Пн</div>
+              <div class="calendar-weekday">Вт</div>
+              <div class="calendar-weekday">Ср</div>
+              <div class="calendar-weekday">Чт</div>
+              <div class="calendar-weekday">Пт</div>
+              <div class="calendar-weekday">Сб</div>
+              <div class="calendar-weekday">Вс</div>
+            </div>
+            <div class="calendar-grid" id="calendar-grid"></div>
+          </div>
+
+          <aside class="calendar-agenda">
+            <div class="agenda-date-header">
+              <div class="agenda-date-title" id="agenda-selected-date"></div>
+              <button class="btn btn-primary btn-sm" id="btn-agenda-add-event">+</button>
+            </div>
+
+            <div>
+              <div class="agenda-section-title">События дня</div>
+              <div id="agenda-events-list"></div>
+            </div>
+
+            <div>
+              <div class="agenda-section-title">Задачи с дедлайном в этот день</div>
+              <div id="agenda-tasks-list"></div>
+            </div>
+
+            <div>
+              <div class="agenda-section-title">Ближайшие напоминания</div>
+              <div id="agenda-upcoming-list"></div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ==================== TASKS VIEW ==================== -->
+      <section class="view-panel" id="view-tasks">
+        <div class="tasks-layout">
+          <div class="page-header">
+            <div class="page-title">Task Manager</div>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <div class="segmented" id="tasks-view-switch">
+                <button data-tview="list" class="active">Список</button>
+                <button data-tview="kanban">Канбан</button>
+              </div>
+              <button class="btn btn-primary" id="btn-new-task">+ Новая задача</button>
+            </div>
+          </div>
+
+          <div class="tasks-controls">
+            <input type="text" id="tasks-search" placeholder="Поиск задач..." />
+            <select id="tasks-priority-filter">
+              <option value="all">Все приоритеты</option>
+              <option value="urgent">Срочный</option>
+              <option value="high">Высокий</option>
+              <option value="medium">Средний</option>
+              <option value="low">Низкий</option>
+            </select>
+            <select id="tasks-status-filter">
+              <option value="all">Все статусы</option>
+              <option value="todo">К выполнению</option>
+              <option value="in_progress">В работе</option>
+              <option value="done">Готово</option>
+            </select>
+            <div class="stats-row" id="tasks-stats"></div>
+          </div>
+
+          <div class="tasks-list-wrap" id="tasks-list-container"></div>
+          <div class="kanban-board" id="tasks-kanban-container" style="display:none;"></div>
+        </div>
+      </section>
+
+      <!-- ==================== SETTINGS VIEW ==================== -->
+      <section class="view-panel" id="view-settings">
+        <div class="settings-layout">
+          <div class="settings-inner">
+            <div class="page-header" style="margin-bottom:0;">
+              <div class="page-title">Настройки</div>
+              <button class="btn btn-primary" id="btn-save-settings">Сохранить настройки</button>
+            </div>
+
+            <!-- Theme Selector -->
+            <div class="settings-card">
+              <h3>Оформление (Тёмные темы)</h3>
+              <p class="settings-desc">Выберите цветовую схему. Тема применяется мгновенно.</p>
+              <div class="theme-grid" id="settings-theme-grid"></div>
+              <div class="form-grid" style="margin-top:6px;">
+                <div class="form-group">
+                  <label for="set-font-size">Размер шрифта заметок (px)</label>
+                  <input type="number" id="set-font-size" min="12" max="24" value="15" />
+                </div>
+                <div class="form-group">
+                  <label for="set-vault-path">Папка хранилища (.md файлы)</label>
+                  <input type="text" id="set-vault-path" placeholder="/home/user/Documents/NotesReminderVault" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Telegram Integration -->
+            <div class="settings-card">
+              <h3>Telegram уведомления и отправка</h3>
+              <p class="settings-desc">Создайте бота через @BotFather, напишите ему /start и узнайте свой Chat ID через @userinfobot.</p>
+
+              <div class="toggle-row">
+                <div>
+                  <div class="toggle-label-title">Включить отправку в Telegram</div>
+                  <div class="toggle-label-sub">Автоматическая отправка напоминаний из календаря и задач</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="set-tg-enabled" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="set-tg-token">Bot Token</label>
+                  <input type="password" id="set-tg-token" placeholder="123456789:ABCdef..." />
+                </div>
+                <div class="form-group">
+                  <label for="set-tg-chat">Chat ID</label>
+                  <input type="text" id="set-tg-chat" placeholder="123456789" />
+                </div>
+              </div>
+
+              <div style="display:flex;gap:8px;align-items:center;">
+                <button class="btn btn-secondary" id="btn-test-telegram">Проверить Telegram</button>
+              </div>
+            </div>
+
+            <!-- Desktop Notifications & Tray -->
+            <div class="settings-card">
+              <h3>Уведомления на ПК и системный трей</h3>
+
+              <div class="toggle-row">
+                <div>
+                  <div class="toggle-label-title">Системные уведомления на ПК</div>
+                  <div class="toggle-label-sub">Показывать всплывающие уведомления ОС по расписанию</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="set-pc-notify" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div class="toggle-row">
+                <div>
+                  <div class="toggle-label-title">Сворачивать в системный трей при закрытии</div>
+                  <div class="toggle-label-sub">Приложение продолжит работать в фоне и отправлять напоминания</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="set-tray" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div style="display:flex;gap:8px;">
+                <button class="btn btn-secondary" id="btn-test-pc-notify">Тест уведомления на ПК</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Quick Theme Popover -->
+  <div class="theme-popover" id="theme-popover"></div>
+
+  <!-- Quick Search Modal (Ctrl+K) -->
+  <div class="modal-backdrop" id="modal-search">
+    <div class="modal-box palette-box">
+      <div class="palette-input-wrap">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"/>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input type="text" id="palette-search-input" placeholder="Поиск по заметкам и #тегам..." />
+        <span style="font-size:11px;color:var(--text-muted);">ESC</span>
+      </div>
+      <div class="palette-results" id="palette-results"></div>
+    </div>
+  </div>
+
+  <!-- Task Modal -->
+  <div class="modal-backdrop" id="modal-task">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="modal-task-title">Новая задача</h3>
+        <button class="icon-btn" data-close-modal="modal-task">&times;</button>
+      </div>
+      <form id="form-task">
+        <div class="modal-body">
+          <input type="hidden" id="task-id" />
+          <div class="form-group">
+            <label for="task-title">Название *</label>
+            <input type="text" id="task-title" required placeholder="Например: Подготовить релиз v1.0" />
+          </div>
+          <div class="form-group">
+            <label for="task-desc">Описание</label>
+            <textarea id="task-desc" rows="3" placeholder="Детали задачи..."></textarea>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="task-status">Статус</label>
+              <select id="task-status">
+                <option value="todo">К выполнению</option>
+                <option value="in_progress">В работе</option>
+                <option value="done">Готово</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="task-priority">Приоритет</label>
+              <select id="task-priority">
+                <option value="low">Низкий</option>
+                <option value="medium" selected>Средний</option>
+                <option value="high">Высокий</option>
+                <option value="urgent">Срочный</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="task-due">Дедлайн (дата)</label>
+              <input type="date" id="task-due" />
+            </div>
+            <div class="form-group">
+              <label for="task-reminder">Напоминание (дата и время)</label>
+              <input type="datetime-local" id="task-reminder" />
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="task-tags">Теги (через запятую)</label>
+              <input type="text" id="task-tags" placeholder="работа, rust, важно" />
+            </div>
+            <div class="form-group">
+              <label for="task-note">Связанная заметка</label>
+              <select id="task-note">
+                <option value="">— Нет —</option>
+              </select>
+            </div>
+          </div>
+          <div class="check-row">
+            <label class="check-inline">
+              <input type="checkbox" id="task-notify-pc" checked />
+              Уведомить на ПК
+            </label>
+            <label class="check-inline">
+              <input type="checkbox" id="task-notify-tg" />
+              Отправить в Telegram
+            </label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="modal-task">Отмена</button>
+          <button type="submit" class="btn btn-primary">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Calendar Event Modal -->
+  <div class="modal-backdrop" id="modal-event">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="modal-event-title">Новое событие</h3>
+        <button class="icon-btn" data-close-modal="modal-event">&times;</button>
+      </div>
+      <form id="form-event">
+        <div class="modal-body">
+          <input type="hidden" id="event-id" />
+          <div class="form-group">
+            <label for="event-title">Название *</label>
+            <input type="text" id="event-title" required placeholder="Например: Созвон с командой" />
+          </div>
+          <div class="form-group">
+            <label for="event-desc">Описание</label>
+            <textarea id="event-desc" rows="3" placeholder="Подробности события..."></textarea>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="event-date">Дата *</label>
+              <input type="date" id="event-date" required />
+            </div>
+            <div class="form-group">
+              <label for="event-time">Время</label>
+              <input type="time" id="event-time" value="10:00" />
+            </div>
+            <div class="form-group">
+              <label for="event-before">Напомнить заранее</label>
+              <select id="event-before">
+                <option value="0">Во время события</option>
+                <option value="5">За 5 минут</option>
+                <option value="15" selected>За 15 минут</option>
+                <option value="30">За 30 минут</option>
+                <option value="60">За 1 час</option>
+                <option value="1440">За 1 день</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="event-note">Связанная заметка</label>
+              <select id="event-note">
+                <option value="">— Нет —</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Цвет маркера</label>
+            <div class="color-picker-row" id="event-colors"></div>
+            <input type="hidden" id="event-color" value="#a882ff" />
+          </div>
+          <div class="check-row">
+            <label class="check-inline">
+              <input type="checkbox" id="event-notify-pc" checked />
+              Уведомить на ПК
+            </label>
+            <label class="check-inline">
+              <input type="checkbox" id="event-notify-tg" checked />
+              Отправить в Telegram
+            </label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="modal-event">Отмена</button>
+          <button type="submit" class="btn btn-primary">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Generic Input Modal (for Create Note / Folder / Rename) -->
+  <div class="modal-backdrop" id="modal-prompt">
+    <div class="modal-box" style="max-width:420px;">
+      <div class="modal-header">
+        <h3 id="modal-prompt-title">Ввод</h3>
+        <button class="icon-btn" data-close-modal="modal-prompt">&times;</button>
+      </div>
+      <form id="form-prompt">
+        <div class="modal-body">
+          <div class="form-group">
+            <label id="modal-prompt-label" for="modal-prompt-input">Название</label>
+            <input type="text" id="modal-prompt-input" required />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="modal-prompt">Отмена</button>
+          <button type="submit" class="btn btn-primary" id="modal-prompt-ok">OK</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Custom Dark Confirm Modal -->
+  <div class="modal-backdrop" id="modal-confirm">
+    <div class="modal-box" style="max-width:400px;">
+      <div class="modal-header">
+        <h3 id="modal-confirm-title">Подтверждение</h3>
+        <button class="icon-btn" id="modal-confirm-x">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p id="modal-confirm-message" style="color:var(--text-secondary);font-size:13.5px;"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="modal-confirm-cancel">Отмена</button>
+        <button type="button" class="btn btn-danger" id="modal-confirm-ok">Удалить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+/src-tauri/target/
+/src-tauri/gen/
+*.db
+*.db-shm
+*.db-wal
+.DS_Store
+.idea/
+.vscode/
+dist/
+release-assets/
+
