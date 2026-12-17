@@ -76,6 +76,21 @@ export class NotesController {
     // Preview interactions (wiki-links, tags, checkboxes)
     const preview = document.getElementById("note-preview");
     preview.addEventListener("click", async (e) => {
+      const extLink = e.target.closest("a.ext-link");
+      if (extLink) {
+        e.preventDefault();
+        const href = extLink.getAttribute("href");
+        if (href && /^https?:\/\//i.test(href)) {
+          try {
+            await navigator.clipboard.writeText(href);
+            showToast("Внешняя ссылка скопирована", href, "info", 3200);
+          } catch {
+            showToast("Внешняя ссылка", href, "info", 4000);
+          }
+        }
+        return;
+      }
+
       const wiki = e.target.closest("[data-wikilink]");
       if (wiki) {
         e.preventDefault();

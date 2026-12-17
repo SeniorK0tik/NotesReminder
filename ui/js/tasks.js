@@ -185,17 +185,18 @@ export class TasksController {
       .map((t) => {
         const isDone = t.status === "done";
         const isOverdue = t.dueDate && t.dueDate < today && !isDone;
+        const safeId = escapeHtml(t.id);
         return `
           <div class="task-row ${isDone ? "done" : ""}">
-            <button type="button" class="task-check ${isDone ? "checked" : ""}" data-toggle-done="${t.id}" title="Отметить выполненной">
+            <button type="button" class="task-check ${isDone ? "checked" : ""}" data-toggle-done="${safeId}" title="Отметить выполненной">
               ${isDone ? "✓" : ""}
             </button>
             <div class="task-main">
               <div class="task-title-line">
                 <span class="task-title">${escapeHtml(t.title)}</span>
-                <span class="priority-badge priority-${escapeHtml(t.priority)}">${this.priorityLabel(t.priority)}</span>
-                <span class="meta-badge">${this.statusLabel(t.status)}</span>
-                ${t.dueDate ? `<span class="due-badge ${isOverdue ? "overdue" : ""}">📅 ${formatDateShort(t.dueDate)}</span>` : ""}
+                <span class="priority-badge priority-${escapeHtml(t.priority)}">${escapeHtml(this.priorityLabel(t.priority))}</span>
+                <span class="meta-badge">${escapeHtml(this.statusLabel(t.status))}</span>
+                ${t.dueDate ? `<span class="due-badge ${isOverdue ? "overdue" : ""}">📅 ${escapeHtml(formatDateShort(t.dueDate))}</span>` : ""}
                 ${t.reminderAt ? `<span class="meta-badge">⏰ ${escapeHtml(t.reminderAt.replace("T", " "))}</span>` : ""}
                 ${t.notifyTelegram ? `<span class="meta-badge tg">✈ TG</span>` : ""}
                 ${(t.tags || []).map((tag) => `<span class="tag-pill">#${escapeHtml(tag)}</span>`).join("")}
@@ -204,9 +205,9 @@ export class TasksController {
               ${t.description ? `<div class="task-desc">${escapeHtml(t.description)}</div>` : ""}
             </div>
             <div style="display:flex;gap:4px;">
-              <button type="button" class="icon-btn" data-task-tg="${t.id}" title="Отправить в Telegram">✈</button>
-              <button type="button" class="icon-btn" data-task-edit="${t.id}" title="Редактировать">✎</button>
-              <button type="button" class="icon-btn" data-task-del="${t.id}" title="Удалить" style="color:var(--danger);">×</button>
+              <button type="button" class="icon-btn" data-task-tg="${safeId}" title="Отправить в Telegram">✈</button>
+              <button type="button" class="icon-btn" data-task-edit="${safeId}" title="Редактировать">✎</button>
+              <button type="button" class="icon-btn" data-task-del="${safeId}" title="Удалить" style="color:var(--danger);">×</button>
             </div>
           </div>`;
       })
@@ -235,15 +236,16 @@ export class TasksController {
             ${colTasks
               .map((t) => {
                 const isOverdue = t.dueDate && t.dueDate < today && t.status !== "done";
+                const safeId = escapeHtml(t.id);
                 return `
-                  <div class="kanban-card" draggable="true" data-task-id="${t.id}">
+                  <div class="kanban-card" draggable="true" data-task-id="${safeId}">
                     <div style="display:flex;justify-content:space-between;gap:6px;align-items:flex-start;">
                       <span class="task-title" style="font-size:13.5px;">${escapeHtml(t.title)}</span>
-                      <span class="priority-badge priority-${escapeHtml(t.priority)}">${this.priorityLabel(t.priority)}</span>
+                      <span class="priority-badge priority-${escapeHtml(t.priority)}">${escapeHtml(this.priorityLabel(t.priority))}</span>
                     </div>
                     ${t.description ? `<div style="font-size:12px;color:var(--text-secondary);">${escapeHtml(t.description)}</div>` : ""}
                     <div style="display:flex;flex-wrap:wrap;gap:5px;">
-                      ${t.dueDate ? `<span class="due-badge ${isOverdue ? "overdue" : ""}">📅 ${formatDateShort(t.dueDate)}</span>` : ""}
+                      ${t.dueDate ? `<span class="due-badge ${isOverdue ? "overdue" : ""}">📅 ${escapeHtml(formatDateShort(t.dueDate))}</span>` : ""}
                       ${t.reminderAt ? `<span class="meta-badge">⏰ ${escapeHtml(t.reminderAt.replace("T", " "))}</span>` : ""}
                       ${t.notifyTelegram ? `<span class="meta-badge tg">✈ TG</span>` : ""}
                       ${t.linkedNote ? `<button type="button" class="meta-badge" data-jump-note="${escapeHtml(t.linkedNote)}" style="cursor:pointer;color:var(--accent);">📝 ${escapeHtml(t.linkedNote)}</button>` : ""}
@@ -253,9 +255,9 @@ export class TasksController {
                         ${(t.tags || []).map((tag) => `<span class="tag-pill">#${escapeHtml(tag)}</span>`).join("")}
                       </div>
                       <div style="display:flex;gap:2px;">
-                        <button type="button" class="icon-btn" data-task-tg="${t.id}" title="Отправить в Telegram">✈</button>
-                        <button type="button" class="icon-btn" data-task-edit="${t.id}" title="Редактировать">✎</button>
-                        <button type="button" class="icon-btn" data-task-del="${t.id}" title="Удалить" style="color:var(--danger);">×</button>
+                        <button type="button" class="icon-btn" data-task-tg="${safeId}" title="Отправить в Telegram">✈</button>
+                        <button type="button" class="icon-btn" data-task-edit="${safeId}" title="Редактировать">✎</button>
+                        <button type="button" class="icon-btn" data-task-del="${safeId}" title="Удалить" style="color:var(--danger);">×</button>
                       </div>
                     </div>
                   </div>`;
@@ -368,10 +370,12 @@ export class TasksController {
   }
 
   priorityLabel(p) {
-    return { urgent: "Срочный", high: "Высокий", medium: "Средний", low: "Низкий" }[p] || p;
+    const map = { urgent: "Срочный", high: "Высокий", medium: "Средний", low: "Низкий" };
+    return Object.hasOwn(map, p) ? map[p] : String(p ?? "");
   }
 
   statusLabel(s) {
-    return { todo: "К выполнению", in_progress: "В работе", done: "Готово" }[s] || s;
+    const map = { todo: "К выполнению", in_progress: "В работе", done: "Готово" };
+    return Object.hasOwn(map, s) ? map[s] : String(s ?? "");
   }
 }

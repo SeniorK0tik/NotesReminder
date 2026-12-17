@@ -164,44 +164,66 @@ function parseTableRow(line) {
     .map((c) => c.trim());
 }
 
-function renderInline(text) {
-  // Protect inline code spans first
-  const codeSlots = [];
-  let safe = escapeHtml(text).replace(/`([^`]+)`/g, (_, code) => {
-    const idx = codeSlots.length;
-    codeSlots.push(`<code>${code}</code>`);
-    return `\u0000CODE${idx}\u0000`;
-  });
+function sanitizeExternalUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return parsed.href;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
 
-  // Wiki-links: [[Target]] or [[Target|Alias]]
-  safe = safe.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, target, alias) => {
+function renderInline(text) {
+  const raw = String(text ?? "").replace(/\u0000/g, "");
+  const slots = [];
+  const hold = (html) => {
+    const idx = slots.length;
+    slots.push(html);
+    return `\u0000S${idx}\u0000`;
+  };
+  const restore = (str) => str.replace(/\u0000S(\d+)\u0000/g, (_, idx) => slots[Number(idx)] || "");
+
+  // 1. Protect inline code spans first
+  let work = raw.replace(/`([^`]+)`/g, (_, code) => hold(`<code>${escapeHtml(code)}</code>`));
+
+  // 2. Wiki-links: [[Target]] or [[Target|Alias]]
+  work = work.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, target, alias) => {
     const cleanTarget = target.trim();
     const label = (alias || cleanTarget).trim();
-    return `<a class="wiki-link" data-wikilink="${escapeHtml(cleanTarget)}" href="#">${label}</a>`;
+    return hold(
+      `<a class="wiki-link" data-wikilink="${escapeHtml(cleanTarget)}" href="#">${escapeHtml(label)}</a>`
+    );
   });
 
-  // External markdown links: [label](url)
-  safe = safe.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, label, url) => {
-    return `<a class="ext-link" href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+  // 3. External markdown links: [label](url)
+  work = work.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (match, label, url) => {
+    const safeUrl = sanitizeExternalUrl(url);
+    if (!safeUrl) return match;
+    const safeLabel = restore(escapeHtml(label));
+    return hold(
+      `<a class="ext-link" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">${safeLabel}</a>`
+    );
   });
 
-  // Bold + Italic
+  // 4. Escape remaining plain text once
+  let safe = escapeHtml(work);
+
+  // 5. Formatting on plain text only (protected links/code cannot be mutated)
   safe = safe.replace(/\*\*\*([^*]+)\*\*\*/g, "<strong><em>$1</em></strong>");
-  // Bold
   safe = safe.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   safe = safe.replace(/__([^_]+)__/g, "<strong>$1</strong>");
-  // Italic
   safe = safe.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
-  // Strikethrough
   safe = safe.replace(/~~([^~]+)~~/g, "<del>$1</del>");
 
-  // Inline #tags (Unicode letters, numbers, _, -, /)
+  // 6. Inline #tags (Unicode letters, numbers, _, -, /)
   safe = safe.replace(/(^|[\s(])#([\p{L}\p{N}_\-/]+)/gu, (match, prefix, tag) => {
     if (/^\d+$/.test(tag)) return match;
-    return `${prefix}<span class="inline-tag" data-tag="${escapeHtml(tag)}">#${tag}</span>`;
+    return `${prefix}<span class="inline-tag" data-tag="${tag}">#${tag}</span>`;
   });
 
-  // Restore inline code spans
-  safe = safe.replace(/\u0000CODE(\d+)\u0000/g, (_, idx) => codeSlots[Number(idx)] || "");
-  return safe;
+  // 7. Restore protected HTML slots
+  return restore(safe);
 }

@@ -40,6 +40,21 @@ export class SettingsController {
       }
     });
 
+    document.getElementById("btn-clear-tg-token")?.addEventListener("click", async () => {
+      if (!this.settings) return;
+      try {
+        this.settings = await api.saveSettings({
+          ...this.settings,
+          telegramBotToken: "",
+          clearTelegramBotToken: true,
+        });
+        this.applyToUi(this.settings);
+        showToast("Telegram", "Сохранённый Bot Token удалён", "info");
+      } catch (err) {
+        showToast("Ошибка сброса токена", String(err), "error");
+      }
+    });
+
     document.getElementById("btn-test-pc-notify").addEventListener("click", async () => {
       try {
         const msg = await api.testPcNotification();
@@ -67,7 +82,15 @@ export class SettingsController {
     document.getElementById("set-font-size").value = s.fontSize;
     document.getElementById("set-vault-path").value = s.vaultPath;
     document.getElementById("set-tg-enabled").checked = s.telegramEnabled;
-    document.getElementById("set-tg-token").value = s.telegramBotToken;
+    const tokenInput = document.getElementById("set-tg-token");
+    tokenInput.value = "";
+    tokenInput.placeholder = s.hasTelegramBotToken
+      ? "•••••••• (токен сохранён; введите новый для замены)"
+      : "123456789:ABCdef...";
+    const clearBtn = document.getElementById("btn-clear-tg-token");
+    if (clearBtn) {
+      clearBtn.style.display = s.hasTelegramBotToken ? "inline-flex" : "none";
+    }
     document.getElementById("set-tg-chat").value = s.telegramChatId;
     document.getElementById("set-pc-notify").checked = s.pcNotificationsEnabled;
     document.getElementById("set-tray").checked = s.minimizeToTray;
@@ -79,6 +102,8 @@ export class SettingsController {
       vaultPath: document.getElementById("set-vault-path").value.trim() || prevVault || "",
       theme: document.documentElement.dataset.theme || "obsidian",
       telegramBotToken: document.getElementById("set-tg-token").value.trim(),
+      hasTelegramBotToken: Boolean(this.settings?.hasTelegramBotToken),
+      clearTelegramBotToken: false,
       telegramChatId: document.getElementById("set-tg-chat").value.trim(),
       telegramEnabled: document.getElementById("set-tg-enabled").checked,
       pcNotificationsEnabled: document.getElementById("set-pc-notify").checked,

@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { askConfirm, closeModal, escapeHtml, formatDateRu, formatDateShort, openModal, showToast, todayIso } from "./ui-utils.js";
+import { askConfirm, closeModal, escapeHtml, formatDateRu, formatDateShort, openModal, sanitizeHexColor, showToast, todayIso } from "./ui-utils.js";
 
 const EVENT_COLORS = ["#a882ff", "#60a5fa", "#4ade80", "#fbbf24", "#f87171", "#f472b6", "#2dd4bf"];
 
@@ -193,7 +193,7 @@ export class CalendarController {
         const pills = [
           ...dayEvents.slice(0, 2).map(
             (e) =>
-              `<div class="cal-pill" style="border-left-color:${escapeHtml(e.color)};">${e.time ? escapeHtml(e.time) + " " : ""}${escapeHtml(e.title)}</div>`
+              `<div class="cal-pill" style="border-left-color:${sanitizeHexColor(e.color)};">${e.time ? escapeHtml(e.time) + " " : ""}${escapeHtml(e.title)}</div>`
           ),
           ...dayTasks.slice(0, Math.max(0, 3 - Math.min(2, dayEvents.length))).map(
             (t) => `<div class="cal-pill task-pill">✓ ${escapeHtml(t.title)}</div>`
@@ -236,9 +236,10 @@ export class CalendarController {
       evContainer.innerHTML = `<div style="font-size:12.5px;color:var(--text-muted);padding:4px 0 10px;">Событий на этот день нет</div>`;
     } else {
       evContainer.innerHTML = dayEvents
-        .map(
-          (ev) => `
-        <div class="event-card" style="border-left-color:${escapeHtml(ev.color)};">
+        .map((ev) => {
+          const safeId = escapeHtml(ev.id);
+          return `
+        <div class="event-card" style="border-left-color:${sanitizeHexColor(ev.color)};">
           <div class="event-card-top">
             <div class="event-card-title">${escapeHtml(ev.title)}</div>
             <span class="meta-badge">${escapeHtml(ev.time || "Весь день")}</span>
@@ -251,12 +252,12 @@ export class CalendarController {
             ${ev.linkedNote ? `<button type="button" class="meta-badge" data-jump-note="${escapeHtml(ev.linkedNote)}" style="cursor:pointer;color:var(--accent);">📝 ${escapeHtml(ev.linkedNote)}</button>` : ""}
           </div>
           <div class="event-card-actions">
-            <button type="button" class="btn btn-secondary btn-sm" data-ev-edit="${ev.id}">Изменить</button>
-            <button type="button" class="btn btn-secondary btn-sm" data-ev-tg="${ev.id}" title="Отправить сейчас в Telegram">✈ TG</button>
-            <button type="button" class="btn btn-danger btn-sm" data-ev-del="${ev.id}">Удалить</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-ev-edit="${safeId}">Изменить</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-ev-tg="${safeId}" title="Отправить сейчас в Telegram">✈ TG</button>
+            <button type="button" class="btn btn-danger btn-sm" data-ev-del="${safeId}">Удалить</button>
           </div>
-        </div>`
-        )
+        </div>`;
+        })
         .join("");
 
       evContainer.querySelectorAll("[data-ev-edit]").forEach((btn) => {
@@ -307,7 +308,7 @@ export class CalendarController {
         <div class="event-card" style="border-left-color:var(--warning);opacity:${t.status === "done" ? "0.6" : "1"};">
           <div class="event-card-top">
             <div class="event-card-title" style="${t.status === "done" ? "text-decoration:line-through;" : ""}">${escapeHtml(t.title)}</div>
-            <span class="priority-badge priority-${escapeHtml(t.priority)}">${this.priorityLabel(t.priority)}</span>
+            <span class="priority-badge priority-${escapeHtml(t.priority)}">${escapeHtml(this.priorityLabel(t.priority))}</span>
           </div>
         </div>`
         )
@@ -324,10 +325,10 @@ export class CalendarController {
       upContainer.innerHTML = upcoming
         .map(
           (ev) => `
-        <div class="tree-item" data-jump-date="${ev.date}">
-          <span class="col-dot" style="background:${escapeHtml(ev.color)};flex-shrink:0;"></span>
+        <div class="tree-item" data-jump-date="${escapeHtml(ev.date)}">
+          <span class="col-dot" style="background:${sanitizeHexColor(ev.color)};flex-shrink:0;"></span>
           <span class="tree-item-label">${escapeHtml(ev.title)}</span>
-          <span style="font-size:11px;color:var(--text-muted);">${formatDateShort(ev.date)} ${escapeHtml(ev.time || "")}</span>
+          <span style="font-size:11px;color:var(--text-muted);">${escapeHtml(formatDateShort(ev.date))} ${escapeHtml(ev.time || "")}</span>
         </div>`
         )
         .join("");
@@ -344,7 +345,8 @@ export class CalendarController {
   }
 
   priorityLabel(p) {
-    return { urgent: "Срочный", high: "Высокий", medium: "Средний", low: "Низкий" }[p] || p;
+    const map = { urgent: "Срочный", high: "Высокий", medium: "Средний", low: "Низкий" };
+    return Object.hasOwn(map, p) ? map[p] : String(p ?? "");
   }
 
   toIso(date) {

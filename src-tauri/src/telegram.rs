@@ -1,11 +1,45 @@
 use crate::models::{CalendarEvent, Task};
+use regex::Regex;
 use serde::Serialize;
+use std::sync::OnceLock;
 
 #[derive(Serialize)]
 struct SendMessageRequest<'a> {
     chat_id: &'a str,
     text: &'a str,
     parse_mode: &'a str,
+}
+
+fn bot_token_regex() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"^\d{5,20}:[A-Za-z0-9_-]{20,100}$").expect("valid token regex"))
+}
+
+fn chat_id_regex() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"^(-?\d{1,20}|@[A-Za-z0-9_]{5,64})$").expect("valid chat id regex"))
+}
+
+pub fn validate_bot_token(token: &str) -> Result<&str, String> {
+    let trimmed = token.trim();
+    if trimmed.is_empty() {
+        return Err("Укажите Bot Token в настройках Telegram".to_string());
+    }
+    if !bot_token_regex().is_match(trimmed) {
+        return Err("Некорректный формат Telegram Bot Token".to_string());
+    }
+    Ok(trimmed)
+}
+
+pub fn validate_chat_id(chat_id: &str) -> Result<&str, String> {
+    let trimmed = chat_id.trim();
+    if trimmed.is_empty() {
+        return Err("Укажите Chat ID в настройках Telegram".to_string());
+    }
+    if !chat_id_regex().is_match(trimmed) {
+        return Err("Некорректный формат Telegram Chat ID".to_string());
+    }
+    Ok(trimmed)
 }
 
 pub fn escape_html(input: &str) -> String {
@@ -16,17 +50,14 @@ pub fn escape_html(input: &str) -> String {
 }
 
 pub async fn send_message(token: &str, chat_id: &str, html_text: &str) -> Result<(), String> {
-    let token = token.trim();
-    let chat_id = chat_id.trim();
-    if token.is_empty() || chat_id.is_empty() {
-        return Err("Укажите Bot Token и Chat ID в настройках Telegram".to_string());
-    }
+    let token = validate_bot_token(token)?;
+    let chat_id = validate_chat_id(chat_id)?;
 
     let url = format!("https://api.telegram.org/bot{token}/sendMessage");
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(12))
         .build()
-        .map_err(|e| format!("Ошибка HTTP клиента: {e}"))?;
+        .map_err(|e| format!("Ошибка HTTP клиента: {}", e.without_url()))?;
 
     let resp = client
         .post(&url)
@@ -37,12 +68,13 @@ pub async fn send_message(token: &str, chat_id: &str, html_text: &str) -> Result
         })
         .send()
         .await
-        .map_err(|e| format!("Не удалось подключиться к Telegram API: {e}"))?;
+        .map_err(|e| format!("Не удалось подключиться к Telegram API: {}", e.without_url()))?;
 
     if !resp.status().is_success() {
         let status = resp.status();
         let body = resp.text().await.unwrap_or_default();
-        return Err(format!("Telegram API вернул ошибку {status}: {body}"));
+        let safe_body: String = body.chars().take(300).collect();
+        return Err(format!("Telegram API вернул ошибку {status}: {safe_body}"));
     }
     Ok(())
 }
@@ -114,13 +146,66 @@ pub fn format_task_reminder(task: &Task) -> String {
 
 pub fn format_note_for_telegram(title: &str, content: &str) -> String {
     let header = format!("📝 <b>{}</b>\n\n", escape_html(title));
-    let escaped_body = escape_html(content.trim());
-    let max_body = 3900usize.saturating_sub(header.len());
-    let body: String = if escaped_body.chars().count() > max_body {
-        let truncated: String = escaped_body.chars().take(max_body).collect();
-        format!("{truncated}\n\n<i>… (текст обрезан по лимиту Telegram)</i>")
+    let suffix = "\n\n<i>… (текст обрезан по лимиту Telegram)</i>";
+    let max_body = 3900usize.saturating_sub(header.chars().count() + suffix.chars().count());
+
+    let mut body = String::new();
+    let mut char_count = 0usize;
+    let mut truncated = false;
+    for ch in content.trim().chars() {
+        let escaped = match ch {
+            '&' => "&amp;",
+            '<' => "&lt;",
+            '>' => "&gt;",
+            _ => {
+                if char_count + 1 > max_body {
+                    truncated = true;
+                    break;
+                }
+                body.push(ch);
+                char_count += 1;
+                continue;
+            }
+        };
+        let esc_len = escaped.chars().count();
+        if char_count + esc_len > max_body {
+            truncated = true;
+            break;
+        }
+        body.push_str(escaped);
+        char_count += esc_len;
+    }
+
+    if truncated {
+        format!("{header}{body}{suffix}")
     } else {
-        escaped_body
-    };
-    format!("{header}{body}")
+        format!("{header}{body}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_validate_telegram_inputs() {
+        assert!(validate_bot_token("123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ1234").is_ok());
+        assert!(validate_bot_token("123456789:abc/../../getUpdates").is_err());
+        assert!(validate_bot_token("123456789:abc?foo=bar").is_err());
+        assert!(validate_bot_token("invalid").is_err());
+
+        assert!(validate_chat_id("123456789").is_ok());
+        assert!(validate_chat_id("-1001234567890").is_ok());
+        assert!(validate_chat_id("@my_channel").is_ok());
+        assert!(validate_chat_id("12345&extra=1").is_err());
+    }
+
+    #[test]
+    fn test_format_note_does_not_split_entities() {
+        let content = "&".repeat(2000);
+        let formatted = format_note_for_telegram("Test", &content);
+        assert!(formatted.chars().count() <= 3950);
+        assert!(!formatted.contains("&am\n"));
+        assert!(!formatted.contains("&amp\n"));
+    }
 }

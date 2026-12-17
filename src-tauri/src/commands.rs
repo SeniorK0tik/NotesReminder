@@ -22,7 +22,7 @@ fn current_vault_path(db: &Db) -> Result<PathBuf, String> {
 
 #[tauri::command]
 pub fn get_settings(state: State<'_, AppState>) -> Result<AppSettings, String> {
-    state.db.get_settings()
+    state.db.get_settings().map(AppSettings::redacted_for_frontend)
 }
 
 #[tauri::command]
@@ -32,7 +32,7 @@ pub fn save_settings(
 ) -> Result<AppSettings, String> {
     let saved = state.db.save_settings(&settings)?;
     vault::init_vault_if_empty(&PathBuf::from(&saved.vault_path))?;
-    Ok(saved)
+    Ok(saved.redacted_for_frontend())
 }
 
 // ==================== VAULT / NOTES ====================
@@ -170,8 +170,22 @@ pub fn delete_event(state: State<'_, AppState>, id: String) -> Result<(), String
 // ==================== NOTIFICATIONS & TELEGRAM ====================
 
 #[tauri::command]
-pub async fn test_telegram(token: String, chat_id: String) -> Result<String, String> {
-    telegram::test_connection(&token, &chat_id).await
+pub async fn test_telegram(
+    state: State<'_, AppState>,
+    token: String,
+    chat_id: String,
+) -> Result<String, String> {
+    let effective_token = if token.trim().is_empty() {
+        state.db.get_settings()?.telegram_bot_token
+    } else {
+        token
+    };
+    let effective_chat = if chat_id.trim().is_empty() {
+        state.db.get_settings()?.telegram_chat_id
+    } else {
+        chat_id
+    };
+    telegram::test_connection(&effective_token, &effective_chat).await
 }
 
 #[tauri::command]

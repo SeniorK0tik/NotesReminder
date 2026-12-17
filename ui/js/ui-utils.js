@@ -7,12 +7,18 @@ export function escapeHtml(str) {
     .replace(/'/g, "&#39;");
 }
 
+export function sanitizeHexColor(color, fallback = "#a882ff") {
+  const c = String(color ?? "").trim();
+  return /^#[0-9a-fA-F]{6}$/.test(c) ? c : fallback;
+}
+
 export function showToast(title, body = "", type = "info", duration = 3600) {
   const container = document.getElementById("toast-container");
   if (!container) return;
 
+  const safeType = ["info", "success", "error", "warning"].includes(type) ? type : "info";
   const toast = document.createElement("div");
-  toast.className = `toast ${type}`;
+  toast.className = `toast ${safeType}`;
   toast.innerHTML = `
     <div class="toast-title">${escapeHtml(title)}</div>
     ${body ? `<div class="toast-body">${escapeHtml(body)}</div>` : ""}

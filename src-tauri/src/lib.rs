@@ -28,7 +28,9 @@ pub fn run() {
                         .join("notes-reminder")
                 });
             let db_path = app_data_dir.join("notes_reminder.db");
-            let db = Arc::new(Db::open(&db_path).expect("Failed to open SQLite database"));
+            let db = Arc::new(
+                Db::open(&db_path).map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?,
+            );
 
             if let Ok(settings) = db.get_settings() {
                 let _ = vault::init_vault_if_empty(&PathBuf::from(&settings.vault_path));

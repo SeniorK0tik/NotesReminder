@@ -5,7 +5,12 @@ use serde::{Deserialize, Serialize};
 pub struct AppSettings {
     pub vault_path: String,
     pub theme: String,
+    #[serde(default)]
     pub telegram_bot_token: String,
+    #[serde(default)]
+    pub has_telegram_bot_token: bool,
+    #[serde(default)]
+    pub clear_telegram_bot_token: bool,
     pub telegram_chat_id: String,
     pub telegram_enabled: bool,
     pub pc_notifications_enabled: bool,
@@ -20,6 +25,8 @@ impl AppSettings {
             vault_path,
             theme: "obsidian".to_string(),
             telegram_bot_token: String::new(),
+            has_telegram_bot_token: false,
+            clear_telegram_bot_token: false,
             telegram_chat_id: String::new(),
             telegram_enabled: false,
             pc_notifications_enabled: true,
@@ -27,6 +34,13 @@ impl AppSettings {
             editor_mode: "split".to_string(),
             font_size: 15,
         }
+    }
+
+    pub fn redacted_for_frontend(mut self) -> Self {
+        self.has_telegram_bot_token = !self.telegram_bot_token.trim().is_empty();
+        self.telegram_bot_token.clear();
+        self.clear_telegram_bot_token = false;
+        self
     }
 }
 

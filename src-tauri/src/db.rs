@@ -1,10 +1,76 @@
 use crate::models::{AppSettings, CalendarEvent, CalendarEventInput, Task, TaskInput};
-use crate::vault::default_vault_dir;
+use crate::telegram;
+use crate::vault::{default_vault_dir, validate_vault_root};
 use chrono::{Duration, Local, NaiveDate, NaiveDateTime, NaiveTime};
 use rusqlite::{params, Connection};
 use std::path::Path;
 use std::sync::Mutex;
 use uuid::Uuid;
+
+fn validate_task_status(status: &str) -> Result<&str, String> {
+    match status {
+        "todo" | "in_progress" | "done" => Ok(status),
+        _ => Err("Недопустимый статус задачи".to_string()),
+    }
+}
+
+fn validate_task_priority(priority: &str) -> Result<&str, String> {
+    match priority {
+        "low" | "medium" | "high" | "urgent" => Ok(priority),
+        _ => Err("Недопустимый приоритет задачи".to_string()),
+    }
+}
+
+fn validate_hex_color(color: &str) -> Result<&str, String> {
+    let trimmed = color.trim();
+    let bytes = trimmed.as_bytes();
+    if bytes.len() == 7 && bytes[0] == b'#' && bytes[1..].iter().all(|b| b.is_ascii_hexdigit()) {
+        Ok(trimmed)
+    } else {
+        Err("Недопустимый формат цвета (ожидается #RRGGBB)".to_string())
+    }
+}
+
+fn validate_iso_date(date: &str) -> Result<(), String> {
+    if NaiveDate::parse_from_str(date.trim(), "%Y-%m-%d").is_ok() {
+        Ok(())
+    } else {
+        Err("Недопустимый формат даты (ожидается ГГГГ-ММ-ДД)".to_string())
+    }
+}
+
+fn validate_time_str(time: &str) -> Result<(), String> {
+    let t = time.trim();
+    if NaiveTime::parse_from_str(t, "%H:%M").is_ok()
+        || NaiveTime::parse_from_str(t, "%H:%M:%S").is_ok()
+    {
+        Ok(())
+    } else {
+        Err("Недопустимый формат времени (ожидается ЧЧ:ММ)".to_string())
+    }
+}
+
+fn sanitize_theme(theme: &str) -> &str {
+    match theme {
+        "obsidian" | "catppuccin" | "tokyo-night" | "nord" | "dracula" => theme,
+        _ => "obsidian",
+    }
+}
+
+fn sanitize_editor_mode(mode: &str) -> &str {
+    match mode {
+        "edit" | "split" | "preview" => mode,
+        _ => "split",
+    }
+}
+
+#[cfg(unix)]
+fn restrict_path_permissions(path: &Path, mode: u32) {
+    use std::os::unix::fs::PermissionsExt;
+    if path.exists() {
+        let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode));
+    }
+}
 
 pub struct Db {
     conn: Mutex<Connection>,
@@ -15,6 +81,8 @@ impl Db {
         if let Some(parent) = db_path.parent() {
             std::fs::create_dir_all(parent)
                 .map_err(|e| format!("Не удалось создать директорию БД: {e}"))?;
+            #[cfg(unix)]
+            restrict_path_permissions(parent, 0o700);
         }
         let conn = Connection::open(db_path)
             .map_err(|e| format!("Не удалось открыть SQLite БД: {e}"))?;
@@ -22,6 +90,14 @@ impl Db {
             conn: Mutex::new(conn),
         };
         db.init_schema()?;
+        #[cfg(unix)]
+        {
+            restrict_path_permissions(db_path, 0o600);
+            let wal = Path::new(&format!("{}-wal", db_path.display())).to_path_buf();
+            let shm = Path::new(&format!("{}-shm", db_path.display())).to_path_buf();
+            restrict_path_permissions(&wal, 0o600);
+            restrict_path_permissions(&shm, 0o600);
+        }
         Ok(db)
     }
 
@@ -107,23 +183,54 @@ impl Db {
                 _ => {}
             }
         }
+        settings.has_telegram_bot_token = !settings.telegram_bot_token.trim().is_empty();
         Ok(settings)
     }
 
     pub fn save_settings(&self, settings: &AppSettings) -> Result<AppSettings, String> {
+        let vault_path = settings.vault_path.trim();
+        validate_vault_root(Path::new(vault_path))?;
+
+        let existing_token: String = {
+            let conn = self.conn.lock().map_err(|e| e.to_string())?;
+            conn.query_row(
+                "SELECT value FROM settings WHERE key = 'telegram_bot_token'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap_or_default()
+        };
+
+        let next_token = if settings.clear_telegram_bot_token {
+            String::new()
+        } else if !settings.telegram_bot_token.trim().is_empty() {
+            telegram::validate_bot_token(&settings.telegram_bot_token)?.to_string()
+        } else {
+            existing_token
+        };
+
+        let next_chat_id = if settings.telegram_chat_id.trim().is_empty() {
+            String::new()
+        } else {
+            telegram::validate_chat_id(&settings.telegram_chat_id)?.to_string()
+        };
+
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let pairs = [
-            ("vault_path", settings.vault_path.clone()),
-            ("theme", settings.theme.clone()),
-            ("telegram_bot_token", settings.telegram_bot_token.clone()),
-            ("telegram_chat_id", settings.telegram_chat_id.clone()),
+            ("vault_path", vault_path.to_string()),
+            ("theme", sanitize_theme(&settings.theme).to_string()),
+            ("telegram_bot_token", next_token),
+            ("telegram_chat_id", next_chat_id),
             ("telegram_enabled", settings.telegram_enabled.to_string()),
             (
                 "pc_notifications_enabled",
                 settings.pc_notifications_enabled.to_string(),
             ),
             ("minimize_to_tray", settings.minimize_to_tray.to_string()),
-            ("editor_mode", settings.editor_mode.clone()),
+            (
+                "editor_mode",
+                sanitize_editor_mode(&settings.editor_mode).to_string(),
+            ),
             ("font_size", settings.font_size.clamp(12, 24).to_string()),
         ];
 
@@ -187,6 +294,18 @@ impl Db {
     pub fn upsert_task(&self, input: TaskInput) -> Result<Task, String> {
         if input.title.trim().is_empty() {
             return Err("Название задачи не может быть пустым".to_string());
+        }
+        validate_task_status(&input.status)?;
+        validate_task_priority(&input.priority)?;
+        if let Some(ref d) = input.due_date {
+            if !d.trim().is_empty() {
+                validate_iso_date(d)?;
+            }
+        }
+        if let Some(ref r) = input.reminder_at {
+            if !r.trim().is_empty() && parse_local_datetime(r).is_none() {
+                return Err("Недопустимый формат времени напоминания".to_string());
+            }
         }
         let now = Local::now().format("%Y-%m-%dT%H:%M:%S").to_string();
         let tags_json = serde_json::to_string(&input.tags).unwrap_or_else(|_| "[]".to_string());
@@ -317,6 +436,7 @@ impl Db {
     }
 
     pub fn move_task(&self, id: &str, new_status: &str, new_position: i32) -> Result<Task, String> {
+        validate_task_status(new_status)?;
         let now = Local::now().format("%Y-%m-%dT%H:%M:%S").to_string();
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         conn.execute(
@@ -408,6 +528,13 @@ impl Db {
         if input.title.trim().is_empty() {
             return Err("Название события не может быть пустым".to_string());
         }
+        validate_iso_date(&input.date)?;
+        if let Some(ref t) = input.time {
+            if !t.trim().is_empty() {
+                validate_time_str(t)?;
+            }
+        }
+        let color = validate_hex_color(&input.color)?.to_string();
         let now = Local::now().format("%Y-%m-%dT%H:%M:%S").to_string();
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
 
@@ -437,7 +564,7 @@ impl Db {
                         input.reminder_minutes_before,
                         input.notify_pc as i32,
                         input.notify_telegram as i32,
-                        input.color,
+                        color,
                         input.linked_note,
                         now,
                         &id
@@ -458,7 +585,7 @@ impl Db {
                         input.reminder_minutes_before,
                         input.notify_pc as i32,
                         input.notify_telegram as i32,
-                        input.color,
+                        color,
                         input.linked_note,
                         now,
                         &id
@@ -483,7 +610,7 @@ impl Db {
                     input.reminder_minutes_before,
                     input.notify_pc as i32,
                     input.notify_telegram as i32,
-                    input.color,
+                    color,
                     input.linked_note,
                     &now,
                     &now
@@ -622,6 +749,65 @@ mod tests {
             .get_due_tasks(NaiveDateTime::parse_from_str("2026-12-15T12:00", "%Y-%m-%dT%H:%M").unwrap())
             .expect("due after");
         assert!(due_after.is_empty());
+
+        let _ = std::fs::remove_file(tmp);
+    }
+
+    #[test]
+    fn test_db_security_validation() {
+        let tmp = std::env::temp_dir().join(format!("notes_rem_sec_db_{}.db", Uuid::new_v4()));
+        let db = Db::open(&tmp).expect("open db");
+
+        // Reject invalid status / priority / date
+        assert!(db
+            .upsert_task(TaskInput {
+                id: None,
+                title: "Bad status".into(),
+                description: "".into(),
+                status: "<img src=x>".into(),
+                priority: "medium".into(),
+                due_date: None,
+                reminder_at: None,
+                notify_pc: true,
+                notify_telegram: false,
+                tags: vec![],
+                linked_note: None,
+                position: None,
+            })
+            .is_err());
+
+        // Reject CSS injection in event color
+        assert!(db
+            .upsert_event(CalendarEventInput {
+                id: None,
+                title: "Bad color".into(),
+                description: "".into(),
+                date: "2026-12-20".into(),
+                time: Some("10:00".into()),
+                reminder_minutes_before: 15,
+                notify_pc: true,
+                notify_telegram: false,
+                color: "red; background: url(https://evil.test)".into(),
+                linked_note: None,
+            })
+            .is_err());
+
+        // Preserve saved Telegram token when saving settings with redacted empty token
+        let vault_tmp = std::env::temp_dir().join(format!("notes_rem_v_{}", Uuid::new_v4()));
+        let mut s = AppSettings::default_with_vault(vault_tmp.to_string_lossy().to_string());
+        s.telegram_bot_token = "123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ1234".into();
+        s.telegram_chat_id = "123456789".into();
+        let saved = db.save_settings(&s).expect("save token");
+        assert!(saved.has_telegram_bot_token);
+        let redacted = saved.redacted_for_frontend();
+        assert!(redacted.telegram_bot_token.is_empty());
+        assert!(redacted.has_telegram_bot_token);
+
+        let saved_again = db.save_settings(&redacted).expect("keep token");
+        assert_eq!(
+            saved_again.telegram_bot_token,
+            "123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ1234"
+        );
 
         let _ = std::fs::remove_file(tmp);
     }
