@@ -1,6 +1,6 @@
 [package]
 name = "notes-reminder"
-version = "0.1.0"
+version = "0.1.1"
 description = "Lightweight Obsidian-inspired Markdown notes, calendar reminders, and task manager"
 authors = ["NotesReminder"]
 edition = "2021"
